@@ -10,3 +10,6 @@ Yalnızca **BLESS · EVAA · AKE · BTW · RIVER · FIGHT** (Binance USDⓈ-M pe
 
 ## v1.1.0 — HABER sekmesi
 Üstteki **ANALİZ | HABER** anahtarı: HABER'de kripto/makro haberler (CoinDesk, Cointelegraph, Decrypt, The Block, Fed, Binance duyuruları, Trump/Elon gönderileri), her haberden sonra BTC ve 6 coinin 15dk/1sa/4sa tepkisi, yaklaşan FOMC/CPI/NFP takvimi ve ileri kayıt. Yalnız okuma — emir yok. Etki etiketi "kanıtlanmadı" (ölçülen: FOMC/CPI/NFP oynaklığı artırıyor, yön kanıtlanmadı; Trump gönderileri ölçülebilir etki göstermedi). Ayrıntı: `docs/HABER_EVENT_STUDY.md`. Depolama: `m6:haber.*`. CSP: yalnız `api.rss2json.com`, `www.binance.com`, `api.gdeltproject.org` GET izni eklendi.
+
+### v1.1.1 — Türkçe haber
+Başlıklar otomatik Türkçeye çevrilir (Google gtx, yedek MyMemory; anahtarsız, önbellekli, **EN** ile orijinal). Etiket/etki orijinal metinden. CSP connect-src: `translate.googleapis.com`, `api.mymemory.translated.net` eklendi.

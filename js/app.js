@@ -129,7 +129,7 @@ document.addEventListener("click", e => { const t = e.target.closest("[data-top]
   else if (clr){ if (confirm("İleri test defteri silinsin mi?")){ LOG = []; sv(K.log, LOG); render(); } } });
 document.addEventListener("change", e => { if (e.target.id === "raw"){ cfg.raw = e.target.checked; sv(K.cfg, cfg); render(); } else if (e.target.id === "lev"){ cfg.lev = +e.target.value; sv(K.cfg, cfg); render(); } });
 { const m = /open=([A-Z]+)(?:&tab=([A-Z]+))?(&raw=1)?/.exec(location.hash || ""); if (m && COINS.includes(m[1])){ cfg.open = m[1]; if (m[2] && GR.includes(m[2])) cfg.tab[m[1]] = m[2]; if (m[3]) cfg.raw = true; } }
-$("#raw").checked = !!cfg.raw; $("#ver").textContent = "MERMER 6 v1.1.0 · motor: MERMER PRO çekirdeği";
+$("#raw").checked = !!cfg.raw; $("#ver").textContent = "MERMER 6 v1.1.1 · motor: MERMER PRO çekirdeği";
 loadAll(); setInterval(livePrices, 10000); setInterval(() => { const now = Date.now(); if (now - S.lastLoad > 60000 && Math.floor(now/M15) !== Math.floor(S.lastLoad/M15)) loadAll(); else if (now - S.lastLoad > 300000) loadAll(); }, 5000); ws();
 window.M6 = { S, analyse, modeState, verdict, resolveLog, logSetups, hitRate, LOGGET: () => LOG };
 })();

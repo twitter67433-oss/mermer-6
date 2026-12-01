@@ -1,1 +1,1 @@
-{ "name": "mermer-6", "version": "1.1.0", "private": true, "scripts": { "test": "node tests/run.js && node tests/haber.test.js && node tests/haber-app.test.js", "backtest": "node tools/bt.js && node tools/mkvalid.js" } }
+{ "name": "mermer-6", "version": "1.1.1", "private": true, "scripts": { "test": "node tests/run.js && node tests/haber.test.js && node tests/haber-app.test.js", "backtest": "node tools/bt.js && node tools/mkvalid.js" } }

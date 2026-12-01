@@ -4,11 +4,12 @@
    and it exports no function another module could call to do so. Every impact label is "kanıtlanmadı" unless tools/study.js measured it (haber-data.js → HABER_DATA.evid).
    Sources (all keyless, GET): Binance announcements (CORS *), RSS feeds read through api.rss2json.com (CoinDesk, Cointelegraph, Decrypt, The Block, Fed press releases,
    Trump's Truth Social archive trumpstruth.org, Elon Musk via a nitter mirror), GDELT article search (CORS *), Binance USDⓈ-M klines for the price reaction.
+   Translation: titles are shown in Turkish by default (translate.googleapis.com gtx, fallback api.mymemory.translated.net — keyless GET, no key anywhere), cached per item in <prefix>haber.tr, batched + rate-limited; tagging/impact always read the ORIGINAL text.
    Storage: <prefix>haber.* only (the host app chooses the prefix: neon. / (mpro: via its namespace shim) / m6:). */
 "use strict";
 (function (root, f){ const M = f(); if (typeof module === "object" && module.exports) module.exports = M; else root.HABER = M; })(typeof self !== "undefined" ? self : this, function (){
 const D = (typeof HABER_DATA !== "undefined" ? HABER_DATA : (typeof require === "function" ? (() => { try { return require("./haber-data.js"); } catch(e){ return null; } })() : null)) || { cal: [], evid: {}, built: "" };
-const R2J = "https://api.rss2json.com/v1/api.json?rss_url=", BN = "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query", GD = "https://api.gdeltproject.org/api/v2/doc/doc", FA = "https://fapi.binance.com";
+const R2J = "https://api.rss2json.com/v1/api.json?rss_url=", BN = "https://www.binance.com/bapi/composite/v1/public/cms/article/list/query", GD = "https://api.gdeltproject.org/api/v2/doc/doc", FA = "https://fapi.binance.com", TG = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q=", TM = "https://api.mymemory.translated.net/get?langpair=en|tr&q=";
 const FEEDS = [
   { id: "cd", name: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/" },
   { id: "ct", name: "Cointelegraph", url: "https://cointelegraph.com/rss" },
@@ -87,7 +88,17 @@ function etOffsetMin(y, m, d, hh, mm){ /* America/New_York UTC offset (minutes) 
   return off; }
 function etToUtc(date, time){ const [y, m, d] = date.split("-").map(Number); let [hh, mm] = String(time).split(" ")[0].split(":").map(Number); if (/PM/.test(time) && hh < 12) hh += 12;
   return Date.UTC(y, m - 1, d, hh, mm) - etOffsetMin(y, m, d, hh, mm) * 60000; }
-const CL = { FOMC: "FOMC faiz kararı", CPI: "ABD TÜFE (CPI)", NFP: "ABD tarım dışı istihdam (NFP)" };
+const CL = { FOMC: "Fed faiz kararı (FOMC)", CPI: "Enflasyon (CPI)", NFP: "İstihdam (NFP)" };
+const SRCN = { "r:cd": "CoinDesk", "r:ct": "Cointelegraph", "r:dc": "Decrypt", "r:tb": "The Block", "r:fed": "Fed basın bildirileri", "r:tr": "Trump (Truth Social arşivi)", "r:el": "Elon Musk (X aynası)", "bn:48": "Binance · yeni listeleme", "bn:161": "Binance · delist", "bn:49": "Binance · haberler", gdelt: "GDELT haber araması" };
+/* ---------- translation helpers (pure) ---------- */
+const trSig = t => norm(t).slice(0, 40);
+function looksTurkish(t){ const m = String(t || "").match(/[ğışİ]/g); return !!m && m.length >= 2 || /(?:^| )(?:ve|bir|için|ile|bu)(?: |$)/i.test(t || "") && /[çğıöşü]/i.test(t || ""); }
+function parseGoogle(j, n){ /* gtx: [[[tr, orig, …], …], …]; one text per input line */
+  if (!Array.isArray(j) || !Array.isArray(j[0])) throw new Error("çeviri yanıtı geçersiz"); const full = j[0].map(x => (x && typeof x[0] === "string" ? x[0] : "")).join(""); const parts = full.replace(/\n+$/, "").split("\n");
+  if (n === 1) return [parts.join(" ").trim()]; if (parts.length !== n) throw new Error("satır sayısı uyuşmadı"); return parts.map(x => x.trim()); }
+function parseMyMemory(j){ const st = String(j && j.responseStatus), t = j && j.responseData && j.responseData.translatedText;
+  if (st !== "200" || typeof t !== "string" || !t || j.quotaFinished || /MYMEMORY WARNING|INVALID|PLEASE SELECT|QUERY LENGTH/i.test(t)) throw new Error("MyMemory reddetti"); return plain(t); }
+const trOk = (o, t) => typeof t === "string" && t.length > 0 && !/<\/?(?:html|body|div)/i.test(t) && t.length <= o.length * 3 + 60;
 function upcoming(cal, now, n){ return (cal || []).map(e => Object.assign({}, e, { at: etToUtc(e.d, e.t), label: CL[e.k] || e.k })).filter(e => e.at >= now - 3600000).sort((a, b) => a.at - b.at).slice(0, n || 6); }
 function pastEvents(cal, now){ return (cal || []).map(e => Object.assign({}, e, { at: etToUtc(e.d, e.t), label: CL[e.k] || e.k })).filter(e => e.at < now && e.at > now - 3 * 864e5).sort((a, b) => b.at - a.at); }
 function calStale(cal, now){ const last = Math.max(0, ...(cal || []).map(e => etToUtc(e.d, e.t))); return last < now + 30 * 864e5; }
@@ -100,7 +111,8 @@ function impact(cls, ev){
 function create(o){
   const fx = o.fetch || (typeof fetch === "function" ? (u => fetch(u, { method: "GET", cache: "no-store", credentials: "omit" })) : null), now = o.now || (() => Date.now()), P = (o.prefix || "") + "haber.";
   const st = o.storage || { getItem(){ return null; }, setItem(){} }, ld = (k, d) => { try { const v = JSON.parse(st.getItem(P + k)); return v == null ? d : v; } catch(e){ return d; } }, sv = (k, v) => { try { st.setItem(P + k, JSON.stringify(v)); } catch(e){} };
-  const S = { items: ld("cache", { at: 0, items: [] }).items || [], at: ld("cache", { at: 0 }).at || 0, srcState: {}, k: {}, loading: false, cfg: Object.assign({ f: "all" }, ld("cfg", {})), log: ld("flog", []), hidden: 0 };
+  const S = { items: ld("cache", { at: 0, items: [] }).items || [], at: ld("cache", { at: 0 }).at || 0, srcState: {}, k: {}, loading: false, cfg: Object.assign({ f: "all" }, ld("cfg", {})), log: ld("flog", []), hidden: 0, tr: ld("tr", {}), trFail: {}, trBusy: false, gCool: 0, en: new Set() };
+  const sleep = o.sleep || (ms => new Promise(r => setTimeout(r, ms)));
   const coins = () => { let c = []; try { c = (o.coins ? o.coins() : []) || []; } catch(e){} return [...new Set(["BTC", ...c.map(x => String(x).toUpperCase().replace(/USDT$/, ""))])].filter(x => /^[A-Z0-9]{2,15}$/.test(x)).slice(0, 8); };
   const gj = async (u, ms) => { let tm; try { const r = await Promise.race([fx(u), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error("zaman aşımı")), ms || 20000); })]); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); } finally { clearTimeout(tm); } };
   async function pull(){
@@ -121,7 +133,25 @@ function create(o){
   function view(){
     const cs = coins(), items = S.items.map(x => enrich(x, cs)); S.hidden = items.filter(x => !x.rel).length; const vis = items.filter(x => x.rel), f = S.cfg.f;
     const keep = x => f === "all" || (f === "mine" ? x.coins.length > 0 && x.coins.some(c => cs.includes(c)) : x.tags.includes(f));
-    return vis.filter(keep).slice(0, 80).map(x => { const rx = { BTC: reaction(S.k.BTC, x.t, now()) }; for (const c of x.coins) if (c !== "BTC" && S.k[c]) rx[c] = reaction(S.k[c], x.t, now()); return Object.assign(x, { rx, imp: impact(x.cls, D.evid) }); }); }
+    return vis.filter(keep).slice(0, 80).map(x => { const rx = { BTC: reaction(S.k.BTC, x.t, now()) }; for (const c of x.coins) if (c !== "BTC" && S.k[c]) rx[c] = reaction(S.k[c], x.t, now()); const tr = trOf(x), tk = looksTurkish(x.title) ? "tr" : tr ? "ok" : S.trFail[x.id] && now() - S.trFail[x.id] < 600000 ? "fail" : "pending"; return Object.assign(x, { rx, imp: impact(x.cls, D.evid), tr, trs: tk }); }); }
+  const trOf = it => { const c = S.tr[it.id]; return c && c.o === trSig(it.title) ? c.t : null; };
+  const needTr = it => !looksTurkish(it.title) && !trOf(it) && !(S.trFail[it.id] && now() - S.trFail[it.id] < 600000);
+  function trSave(){ const ks = Object.keys(S.tr); if (ks.length > 700){ ks.sort((a, b) => (S.tr[a].at || 0) - (S.tr[b].at || 0)); for (const k of ks.slice(0, ks.length - 700)) delete S.tr[k]; } sv("tr", S.tr); }
+  async function gTranslate(texts){ const j = await gj(TG + encodeURIComponent(texts.join("\n")), 12000); const r = parseGoogle(j, texts.length); if (!r.every((t, i) => trOk(texts[i], t))) throw new Error("çeviri boş/geçersiz"); return r; }
+  async function mTranslate(text){ const j = await gj(TM + encodeURIComponent(text.slice(0, 480)), 12000), t = parseMyMemory(j); if (!trOk(text, t)) throw new Error("çeviri geçersiz"); return t; }
+  /* translate the newest untranslated items: Google in batches (≤8 items / ≤1400 chars, 900 ms apart), MyMemory one by one (450 ms apart) as fallback; cached forever per item; failures are remembered 10 min */
+  async function translate(onStep){
+    if (S.trBusy) return 0; S.trBusy = true; let done = 0;
+    try { const cs = coins(), todo = S.items.slice(0, 80).filter(x => enrich(x, cs).rel && needTr(x)).slice(0, 48), batches = []; let cur = [], len = 0;
+      for (const it of todo){ if (cur.length >= 8 || len + it.title.length > 1400){ batches.push(cur); cur = []; len = 0; } cur.push(it); len += it.title.length; } if (cur.length) batches.push(cur);
+      for (let b = 0; b < batches.length; b++){ const items = batches[b], texts = items.map(x => x.title); let out = null, src = "g";
+        if (now() >= S.gCool){ try { out = await gTranslate(texts); } catch(e){ if (items.length > 1 && /satır sayısı/.test(String((e && e.message) || ""))){ try { out = []; for (const t of texts){ out.push((await gTranslate([t]))[0]); await sleep(400); } } catch(e2){ out = null; S.gCool = now() + 600000; } } else S.gCool = now() + 600000; } }
+        if (!out){ src = "m"; out = []; for (const t of texts){ try { out.push(await mTranslate(t)); } catch(e){ out.push(null); } await sleep(450); } }
+        items.forEach((it, i) => { if (out[i]){ S.tr[it.id] = { o: trSig(it.title), t: out[i], s: src, at: now() }; done++; } else S.trFail[it.id] = now(); });
+        trSave(); if (onStep) try { onStep(); } catch(e){} if (b < batches.length - 1) await sleep(900); } }
+    finally { S.trBusy = false; }
+    return done; }
+  function toggleEn(id){ if (S.en.has(id)) S.en.delete(id); else S.en.add(id); }
   function resolveLog(){ /* forward log: remember each classified item once; fill BTC reaction when the bars are closed. Local only. */
     const cs = coins(), byId = new Map(S.log.map(e => [e.id, e])); let ch = false;
     for (const x of S.items.map(y => enrich(y, cs))){ if (!x.rel || !x.cls && !x.tags.some(t => ["TRUMP", "ELON", "FED", "MAKRO", "REG", "ETF", "LIST", "HACK"].includes(t))) continue; if (x.t < now() - 3 * 864e5) continue;
@@ -130,7 +160,7 @@ function create(o){
     if (S.log.length > 600) S.log = S.log.slice(-600), ch = true; if (ch) sv("flog", S.log); }
   function logStats(){ const g = {}; for (const e of S.log){ const k = e.cls; const a = g[k] = g[k] || { n: 0, r: 0, abs: 0, s: 0 }; a.n++; if (fin(e.b["1sa"])){ a.r++; a.abs += Math.abs(e.b["1sa"]); a.s += e.b["1sa"]; } } return Object.keys(g).map(k => ({ cls: k, n: g[k].n, resolved: g[k].r, absMean: g[k].r ? g[k].abs / g[k].r : null, mean: g[k].r ? g[k].s / g[k].r : null })).sort((a, b) => b.n - a.n); }
   function setFilter(v){ S.cfg.f = v; sv("cfg", S.cfg); }
-  return { S, refresh, view, setFilter, coins, logStats, resolveLog, upcoming: () => upcoming(D.cal, now(), 6), past: () => pastEvents(D.cal, now()), stale: () => calStale(D.cal, now()) };
+  return { S, refresh, view, setFilter, translate, toggleEn, coins, logStats, resolveLog, upcoming: () => upcoming(D.cal, now(), 6), past: () => pastEvents(D.cal, now()), stale: () => calStale(D.cal, now()) };
 }
 /* ---------- UI (only when a DOM exists) ---------- */
 const FILT = [["all", "Hepsi"], ["mine", "Coinlerim"], ["TRUMP", "Trump"], ["ELON", "Elon"], ["FED", "Fed"], ["MAKRO", "Makro"], ["REG", "Düzenleme"], ["ETF", "ETF"], ["LIST", "Borsa"], ["HACK", "Hack"]];
@@ -148,11 +178,11 @@ function html(E, n){
   h += '<div class="hb-list">' + (v.length ? v.map(x => {
     const rr = Object.entries(x.rx).filter(([, r]) => r);
     return '<div class="hb-it"><div class="hb-meta"><span>' + esc(tB(x.t)) + " · " + esc(ago(x.t, n)) + " önce</span><span>" + esc(x.src) + "</span></div>" +
-      '<div class="hb-ttl">' + (x.link ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + "</a>" : esc(x.title)) + "</div>" +
+      '<div class="hb-ttl">' + (x.link ? '<a href="' + esc(x.link) + '" target="_blank" rel="noopener noreferrer">' + esc(x.trs === "ok" ? x.tr : x.title) + "</a>" : esc(x.trs === "ok" ? x.tr : x.title)) + "</div>" + (x.trs === "ok" ? '<div class="hb-trl"><button type="button" class="hb-en' + (S.en.has(x.id) ? " on" : "") + '" data-hb-en="' + esc(x.id) + '" title="Orijinal (İngilizce) metni göster">EN</button>' + (S.en.has(x.id) ? '<span class="hb-orig">' + esc(x.title) + "</span>" : "") + "</div>" : x.trs === "fail" ? '<div class="hb-trl"><span class="hb-nt">çeviri yok</span></div>' : x.trs === "pending" ? '<div class="hb-trl"><span class="hb-nt">çevriliyor…</span></div>' : "") +
       '<div class="hb-tags">' + x.tags.map(t => '<span class="hb-tag hb-t-' + esc(t) + '">' + esc(TAGL[t] || t) + "</span>").join("") + x.coins.map(c => '<span class="hb-tag hb-coin' + (cs.includes(c) ? " mine" : "") + '">' + esc(c) + "</span>").join("") + '<span class="hb-tag hb-imp hb-i-' + x.imp.kind + '">' + esc(x.imp.txt) + "</span></div>" +
       (rr.length ? rr.map(([c, r]) => '<div class="hb-rx"><b>' + esc(c) + "</b>" + HZ.map(([k]) => " " + k + ' <i class="' + cl(r[k]) + '">' + pct(r[k]) + "</i>").join("") + "</div>").join("") : '<div class="hb-rx hb-w">fiyat tepkisi: veri yok / henüz bekliyor</div>') + "</div>"; }).join("") : '<div class="hb-w hb-empty">' + (S.loading ? "yükleniyor…" : S.items.length ? "bu filtrede haber yok" : "haber alınamadı — kaynaklar kapalı olabilir; “yenile”") + "</div>") + "</div>";
   if (S.hidden) h += '<div class="hb-w hb-note">' + S.hidden + " Trump/Elon gönderisi piyasayla ilgisiz olduğu için gizlendi.</div>";
-  h += '<details class="hb-det"><summary>Kaynak durumu · ' + okn + "/" + src.length + " açık</summary>" + src.map(([k, s]) => '<div class="hb-row"><span>' + esc(k) + '</span><span class="hb-r ' + (s.ok ? "hb-up" : "hb-dn") + '">' + (s.ok ? s.n + " haber" : esc(s.err)) + "</span></div>").join("") + '<div class="hb-w">Trump/Elon: üçüncü taraf arşiv/ayna; API anahtarı yok, kesinti olabilir. Fiyat: Binance USDⓈ-M 5dk mumlar (giriş = haberden sonraki ilk mumun açılışı).</div></details>';
+  h += '<details class="hb-det"><summary>Kaynak durumu · ' + okn + "/" + src.length + " açık</summary>" + src.map(([k, s]) => '<div class="hb-row"><span>' + esc(SRCN[k] || k) + '</span><span class="hb-r ' + (s.ok ? "hb-up" : "hb-dn") + '">' + (s.ok ? s.n + " haber" : esc(s.err)) + "</span></div>").join("") + '<div class="hb-w">Trump/Elon: üçüncü taraf arşiv/ayna; API anahtarı yok, kesinti olabilir. Başlıklar otomatik Türkçeye çevrilir (Google/MyMemory, anahtarsız); etiketler ve etki orijinal İngilizce metinden çıkar. Fiyat: Binance USDⓈ-M 5dk mumlar (giriş = haberden sonraki ilk mumun açılışı).</div></details>';
   const evk = Object.keys(ev);
   h += '<details class="hb-det"><summary>Olay çalışması (geçmiş ölçüm) · ' + evk.length + " sınıf</summary>" + (evk.length ? '<table class="hb-tb"><tr><th>sınıf</th><th>n</th><th>1sa oynaklık</th><th>yön</th></tr>' + evk.map(k => { const e = ev[k]; return "<tr><td>" + esc(e.name || k) + "</td><td>" + e.n + "</td><td>" + (e.volx ? "×" + e.volx.toFixed(2) + " " + (e.volPass ? "✓ kanıtlandı" : "kanıtlanmadı") : "—") + "</td><td>" + esc(e.dirPass || "kanıtlanmadı") + "</td></tr>"; }).join("") + "</table>" : "") + '<div class="hb-w">Ölçülemeyenler (geçmiş verisi yok): ' + esc((D.untested || []).join(", ") || "—") + ". Metot: docs/HABER_EVENT_STUDY.md · veri tarihi " + esc(D.built) + ".</div></details>";
   h += '<details class="hb-det"><summary>Bu cihazın ileri kaydı · ' + S.log.length + " olay</summary>" + (ls.length ? ls.map(x => '<div class="hb-row"><span>' + esc(x.cls) + '</span><span class="hb-r">n ' + x.n + " · çözülen " + x.resolved + (x.absMean != null ? " · ort |1sa| " + (x.absMean * 100).toFixed(2) + "%" : "") + "</span></div>").join("") : '<div class="hb-w">henüz kayıt yok</div>') + '<div class="hb-w">Haberler görüldükçe kaydedilir, BTC tepkisi mumlar kapanınca eklenir. Sadece bu cihazda.</div></details>';
@@ -160,11 +190,11 @@ function html(E, n){
 function mount(el, o){
   if (!el || typeof document === "undefined") return null; const E = create(o || {}); let timer = null, busy = false;
   const paint = () => { el.innerHTML = html(E, (o && o.now ? o.now() : Date.now())); };
-  const go = async force => { if (busy) return; busy = true; paint(); try { await E.refresh(force); } catch(e){} busy = false; paint(); };
-  el.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-hb],[data-hb-f]"); if (!b) return; if (b.dataset.hb === "refresh") go(true); else if (b.dataset.hbF){ E.setFilter(b.dataset.hbF); paint(); } });
+  const go = async force => { if (busy) return; busy = true; paint(); try { await E.refresh(force); } catch(e){} busy = false; paint(); (async () => { for (let i = 0, n = 1; i < 3 && n > 0; i++) n = await E.translate(paint); paint(); })().catch(() => {}); };
+  el.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-hb],[data-hb-f],[data-hb-en]"); if (!b) return; if (b.dataset.hb === "refresh") go(true); else if (b.dataset.hbF){ E.setFilter(b.dataset.hbF); paint(); } else if (b.dataset.hbEn !== undefined){ E.toggleEn(b.dataset.hbEn); paint(); } });
   const vis = () => !!(el.offsetParent || el.getClientRects().length);
   const tick = () => { if (typeof document !== "undefined" && !document.hidden && vis()) go(false); };
   paint(); setTimeout(tick, 300); timer = setInterval(tick, 300000); document.addEventListener("visibilitychange", tick);
   return { E, paint, refresh: go, stop(){ clearInterval(timer); } }; }
-return { create, mount, html, tagText, coinsIn, parseRss, parseBinance, parseGdelt, merge, enrich, reaction, etToUtc, upcoming, pastEvents, calStale, impact, FEEDS, HZ, TAGL, safeUrl, plain, data: D };
+return { create, mount, html, looksTurkish, parseGoogle, parseMyMemory, tagText, coinsIn, parseRss, parseBinance, parseGdelt, merge, enrich, reaction, etToUtc, upcoming, pastEvents, calStale, impact, FEEDS, HZ, TAGL, safeUrl, plain, data: D };
 });

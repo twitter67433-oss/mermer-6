@@ -15,9 +15,9 @@ Veri tarihi: 2026-12-01. BTCUSDT (Binance USDⓈ-M) 5 dk mum, 2021-01-01 → 202
 
 | sınıf | n | 15dk ×oran | 1sa ×oran [GA] | 4sa ×oran | oynaklık | yön (follow/fade 1sa ort, net) | yön |
 |---|---|---|---|---|---|---|---|
-| FOMC faiz kararı | 47 | ×4.02 | ×2.89 [1.95, 3.96] | ×2.62 | **kanıtlandı** | -0.228% / -0.012% | kanıtlanmadı |
-| ABD CPI | 70 | ×4.40 | ×2.97 [1.92, 4.29] | ×1.54 | **kanıtlandı** | 0.185% / -0.425% | kanıtlanmadı |
-| ABD NFP | 70 | ×2.57 | ×1.67 [1.13, 2.31] | ×1.06 | **kanıtlandı** | -0.184% / -0.056% | kanıtlanmadı |
+| Fed faiz kararı (FOMC) | 47 | ×4.02 | ×2.89 [1.95, 3.96] | ×2.62 | **kanıtlandı** | -0.228% / -0.012% | kanıtlanmadı |
+| Enflasyon (CPI) | 70 | ×4.40 | ×2.97 [1.92, 4.29] | ×1.54 | **kanıtlandı** | 0.185% / -0.425% | kanıtlanmadı |
+| İstihdam (NFP) | 70 | ×2.57 | ×1.67 [1.13, 2.31] | ×1.06 | **kanıtlandı** | -0.184% / -0.056% | kanıtlanmadı |
 | Trump (piyasa ilgili, hepsi) | 1186 | ×1.08 | ×0.99 [0.89, 1.09] | ×1.02 | kanıtlanmadı | -0.120% / -0.120% | kanıtlanmadı |
 | Trump · kripto | 102 | ×1.02 | ×1.03 [0.67, 1.62] | ×1.02 | kanıtlanmadı | -0.065% / -0.175% | kanıtlanmadı |
 | Trump · tarife/Çin/ticaret | 546 | ×1.05 | ×1.02 [0.87, 1.20] | ×1.00 | kanıtlanmadı | -0.102% / -0.138% | kanıtlanmadı |
