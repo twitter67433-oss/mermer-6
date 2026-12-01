@@ -7,3 +7,6 @@ Yalnızca **BLESS · EVAA · AKE · BTW · RIVER · FIGHT** (Binance USDⓈ-M pe
 - İleri test defteri: telefonda (`m6:` localStorage), her kurulumu kaydeder, TP/SL/zaman aşımıyla otomatik çözer, coin başına isabet oranı.
 - Motor: MERMER PRO çekirdeği (`js/core.js`, `js/ind.js`) + `js/modes.js`. Canlı = test edilen kod.
 - `npm test` (24 test) · `node tools/fetch.js && node tools/bt.js && node tools/mkvalid.js && node tools/report.js` ile yeniden üretilir.
+
+## v1.1.0 — HABER sekmesi
+Üstteki **ANALİZ | HABER** anahtarı: HABER'de kripto/makro haberler (CoinDesk, Cointelegraph, Decrypt, The Block, Fed, Binance duyuruları, Trump/Elon gönderileri), her haberden sonra BTC ve 6 coinin 15dk/1sa/4sa tepkisi, yaklaşan FOMC/CPI/NFP takvimi ve ileri kayıt. Yalnız okuma — emir yok. Etki etiketi "kanıtlanmadı" (ölçülen: FOMC/CPI/NFP oynaklığı artırıyor, yön kanıtlanmadı; Trump gönderileri ölçülebilir etki göstermedi). Ayrıntı: `docs/HABER_EVENT_STUDY.md`. Depolama: `m6:haber.*`. CSP: yalnız `api.rss2json.com`, `www.binance.com`, `api.gdeltproject.org` GET izni eklendi.

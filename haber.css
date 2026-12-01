@@ -1,0 +1,19 @@
+/* HABER module styles — theme-neutral (inherits the host app's text colour); classes only, no inline styles (works under style-src 'self'). */
+.hb{font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:inherit;padding:6px 2px 24px}
+.hb-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.hb-top b{font-size:16px;letter-spacing:.08em}.hb-sub{opacity:.65;font-size:11px;flex:1 1 140px}
+.hb-btn,.hb-chip{font:inherit;color:inherit;background:rgba(127,127,127,.12);border:1px solid rgba(127,127,127,.35);border-radius:8px;padding:5px 10px;cursor:pointer;min-height:30px}
+.hb-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.hb-chip.on{background:rgba(70,140,255,.25);border-color:rgba(70,140,255,.8);font-weight:600}
+.hb-cal{border:1px solid rgba(127,127,127,.3);border-radius:10px;padding:8px 10px;margin-bottom:10px}.hb-h{font-weight:600;margin-bottom:4px}.hb-h small{font-weight:400;opacity:.65}
+.hb-row{display:flex;gap:8px;align-items:baseline;padding:2px 0;flex-wrap:wrap}.hb-row>span:nth-child(2){flex:1 1 140px}.hb-r{margin-left:auto;text-align:right}
+.hb-it{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:8px 10px;margin-bottom:8px}.hb-meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;opacity:.65;flex-wrap:wrap}
+.hb-ttl{margin:3px 0 5px;font-weight:600;word-break:break-word}.hb-ttl a{color:inherit;text-decoration:underline;text-decoration-color:rgba(127,127,127,.5)}
+.hb-tags{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:4px}.hb-tag{font-size:10.5px;padding:1px 7px;border-radius:999px;background:rgba(127,127,127,.18);border:1px solid rgba(127,127,127,.3)}
+.hb-t-TRUMP{background:rgba(230,120,40,.2)}.hb-t-ELON{background:rgba(110,110,230,.22)}.hb-t-FED,.hb-t-FOMC{background:rgba(60,160,120,.22)}.hb-t-MAKRO,.hb-t-CPI,.hb-t-NFP{background:rgba(200,170,40,.22)}
+.hb-t-REG{background:rgba(190,80,160,.2)}.hb-t-HACK,.hb-t-DELIST{background:rgba(220,60,60,.22)}.hb-t-ETF,.hb-t-LIST{background:rgba(60,150,220,.2)}
+.hb-coin.mine{background:rgba(70,140,255,.28);border-color:rgba(70,140,255,.8);font-weight:600}.hb-i-no{opacity:.75;font-style:italic}.hb-i-vol{background:rgba(200,170,40,.25)}
+.hb-rx{font-size:12px;font-variant-numeric:tabular-nums}.hb-rx b{margin-right:6px}.hb-up{color:#1f9d55;font-style:normal}.hb-dn{color:#d23c3c;font-style:normal}.hb-w{opacity:.65;font-size:11.5px}
+.hb-empty{padding:18px 4px;text-align:center}.hb-note{margin:4px 0 8px}.hb-warn{color:#c9822b;font-size:11.5px;margin-top:4px}
+.hb-det{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:6px 10px;margin-top:8px}.hb-det>summary{cursor:pointer;font-weight:600}
+.hb-tb{width:100%;border-collapse:collapse;font-size:11.5px;margin:6px 0}.hb-tb th,.hb-tb td{text-align:left;padding:2px 4px;border-bottom:1px solid rgba(127,127,127,.2)}
+.hb-row small{display:block}

@@ -3,26 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://fapi.binance.com wss://fstream.binance.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://fapi.binance.com wss://fstream.binance.com https://api.rss2json.com https://www.binance.com https://api.gdeltproject.org; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="theme-color" content="#0f1720">
 <title>MERMER 6</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="m6.css?v=1.0.1">
+<link rel="stylesheet" href="m6.css?v=1.1.0">
+<link rel="stylesheet" href="haber.css?v=1.1.0">
 </head>
 <body>
 <header>
   <div class="ttl"><b>MERMER 6</b><span id="sub">BLESS · EVAA · AKE · BTW · RIVER · FIGHT</span></div>
   <label class="sw" title="Motorun ham yönünü gösterir. Geçmiş testte kanıtlanmadı."><input type="checkbox" id="raw"><i></i><span>Ham sinyal<br><small>kanıtlanmadı</small></span></label>
 </header>
+<nav id="tabs" role="tablist"><button type="button" data-t="a" class="on">ANALİZ</button><button type="button" data-t="h">HABER</button></nav>
 <div id="stat" class="stat">yükleniyor…</div>
 <main id="cards"></main>
 <section id="log"></section>
 <section id="val"></section>
+<section id="haber" class="hb" hidden></section>
 <footer>Yalnızca analiz. Emir, cüzdan, API anahtarı yok. Geçmiş test gelecek için garanti değildir.<span id="ver"></span></footer>
-<script src="js/ind.js?v=1.0.1"></script>
-<script src="js/core.js?v=1.0.1"></script>
-<script src="js/modes.js?v=1.0.1"></script>
-<script src="js/valid.js?v=1.0.1"></script>
-<script src="js/app.js?v=1.0.1"></script>
+<script src="js/ind.js?v=1.1.0"></script>
+<script src="js/core.js?v=1.1.0"></script>
+<script src="js/modes.js?v=1.1.0"></script>
+<script src="js/valid.js?v=1.1.0"></script>
+<script src="js/app.js?v=1.1.0"></script>
+<script src="haber-data.js?v=1.1.0"></script>
+<script src="haber.js?v=1.1.0"></script>
+<script src="haber-boot.js?v=1.1.0"></script>
 </body>
 </html>
