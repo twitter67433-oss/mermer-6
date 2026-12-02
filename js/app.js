@@ -1,6 +1,7 @@
 /* MERMER 6 — six coins, one screen. Public Binance USDⓈ-M GET + forceOrder WebSocket only. No API keys, no orders, no wallet: this app cannot trade.
-   A mode (LONG / SHORT / SQUEEZE / SCALP / GRID) may show a result for a coin ONLY if tools/bt.js marked it validated for THAT coin (both halves, beats random, real costs).
-   Otherwise the card says BEKLE + "kanıtlanmadı"; the optional "Ham sinyal" switch shows the raw engine output, clearly labelled. Storage keys: "m6:" prefix. */
+   Default (v1.1.2): the "Ham sinyal" switch is ON, so the card shows the raw engine's LONG / SHORT / GRID on the last closed 15m candle (tagged "kanıtlanmadı").
+   Switching it OFF restores the old tested-only mode: LONG/SHORT only if tools/bt.js marked that mode validated for that coin; otherwise BEKLE.
+   BEKLE also when no setup is firing. Signals never place an order. Storage keys: "m6:" prefix. */
 "use strict";
 (function (){
 if (typeof window === "undefined" || typeof document === "undefined") return;
@@ -11,7 +12,8 @@ const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&
 const fin = x => typeof x === "number" && isFinite(x);
 const K = { cfg: "m6:cfg", log: "m6:flog", scan: "m6:scan" };
 const ld = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } }, sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} };
-let cfg = Object.assign({ raw: false, open: null, tab: {}, balance: 1000, lev: 3 }, ld(K.cfg, {})), LOG = ld(K.log, []), SCAN = ld(K.scan, {});
+let cfg = Object.assign({ raw: true, open: null, tab: {}, balance: 1000, lev: 3 }, ld(K.cfg, {})), LOG = ld(K.log, []), SCAN = ld(K.scan, {});
+if (!cfg.rawOn1112){ cfg.raw = true; cfg.rawOn1112 = 1; sv(K.cfg, cfg); }
 const S = { A: {}, err: {}, liq: {}, lastLoad: 0, loading: false, ws: null };
 const tzt = t => new Date(t).toLocaleTimeString("tr-TR", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
 const tzd = t => new Date(t).toLocaleString("tr-TR", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -32,11 +34,25 @@ function analyse(sym, bars, fr, extra){
 function modeState(A, g){
   if (g === "GRID"){ const gp = A.em.grid, act = stat("GRID", A.sym).active; return { g, act: act && gp && gp.suitable, raw: !!(gp && gp.suitable), grid: gp, official: act && gp && gp.suitable ? [gp] : [], rawList: gp && gp.suitable ? [gp] : [] }; }
   const L = A.cands[g], off = L.filter(x => isAct(g, A.sym, x.key)); return { g, act: off.length > 0, raw: L.length > 0, official: off, rawList: L }; }
-function verdict(A){ // single clear result per coin
-  for (const g of ["LONG", "SHORT", "SQZ", "SCALP", "GRID"]){ const ms = modeState(A, g); if (ms.act){ const cd = ms.official.slice().sort((a, b) => (b.pro - b.con) - (a.pro - a.con))[0];
-      return g === "GRID" ? { cls: "G", t: "GRID UYGUN", sub: "doğrulandı" } : { cls: cd.dir > 0 ? "L" : "S", t: (g === "SQZ" ? "SQUEEZE " : g === "SCALP" ? "SCALP " : "") + (cd.dir > 0 ? "LONG" : "SHORT"), sub: "doğrulandı", cd, g }; } }
-  let rawT = null; if (cfg.raw){ for (const g of ["LONG", "SHORT", "SQZ", "SCALP", "GRID"]){ const ms = modeState(A, g); if (ms.raw){ const cd = ms.rawList[0]; rawT = g === "GRID" ? "ham: GRID uygun görünüyor" : "ham: " + (g === "SQZ" ? "SQUEEZE " : g === "SCALP" ? "SCALP " : "") + (cd.dir > 0 ? "LONG" : "SHORT"); break; } } }
-  return { cls: "W", t: "BEKLE", sub: "kanıtlanmadı", raw: rawT }; }
+function bestCand(A, officialOnly){
+  const out = [];
+  for (const g of ["LONG", "SHORT", "SQZ", "SCALP"]){ const ms = modeState(A, g), L = officialOnly ? ms.official : ms.rawList;
+    for (const cd of L) out.push({ g, cd, score: (cd.pro || 0) - (cd.con || 0) }); }
+  if (out.length){ out.sort((a, b) => b.score - a.score); return out[0]; }
+  const ms = modeState(A, "GRID"); if (officialOnly ? ms.act : ms.raw) return { g: "GRID", cd: ms.grid, score: 0 }; return null; }
+function verdict(A){ // single clear result per coin: official first; in raw mode the best firing setup; else BEKLE
+  const hit = bestCand(A, true) || (cfg.raw ? bestCand(A, false) : null);
+  if (!hit) return { cls: "W", t: "BEKLE", sub: cfg.raw ? "kurulum yok" : "kanıtlanmadı" };
+  const { g, cd } = hit, proven = !!(g === "GRID" ? stat("GRID", A.sym).active && cd && cd.suitable : isAct(g, A.sym, cd.key));
+  const sub = proven ? "doğrulandı" : "kanıtlanmadı";
+  if (g === "GRID") return { cls: "G", t: "GRID UYGUN", sub, cd, g, proven };
+  return { cls: cd.dir > 0 ? "L" : "S", t: (g === "SQZ" ? "SQUEEZE " : g === "SCALP" ? "SCALP " : "") + (cd.dir > 0 ? "LONG" : "SHORT"), sub, cd, g, proven }; }
+function sigLine(A, v){ if (!v.cd) return ""; if (v.g === "GRID"){ const r = bestRow("GRID", A.sym), gp = v.cd; return "aralık " + px(gp.lo) + "–" + px(gp.hi) + " · " + gp.n + " hücre" + (r ? " · " + btShort(r) : ""); }
+  const cd = v.cd, r = bestRow(v.g, A.sym), tp = cd.tp1 != null ? cd.tp1 : cd.tp;
+  return "giriş " + px(cd.entry) + " · stop " + px(cd.stop) + " · TP " + px(tp) + (r ? " · " + btShort(r) : ""); }
+function btShort(r){ if (!r) return "test: örnek yok"; const n = (r.h1.n || 0) + (r.h2.n || 0), w1 = r.h1.win, w2 = r.h2.win, e1 = r.h1.exp, e2 = r.h2.exp;
+  const win = n && fin(w1) && fin(w2) ? (w1*r.h1.n + w2*r.h2.n)/n : (fin(w1) ? w1 : w2), exp = n && fin(e1) && fin(e2) ? (e1*r.h1.n + e2*r.h2.n)/n : (fin(e1) ? e1 : e2);
+  return "test n=" + n + (fin(win) ? " · isabet " + (win*100).toFixed(0) + "%" : "") + (fin(exp) ? " · ort " + exp.toFixed(2) + "R" : ""); }
 /* ---------- forward log: every raw setup is recorded and auto-resolved (TP / SL / timeout); hit rate per coin ---------- */
 function logSetups(A, backfillFrom){
   const P = A.P, from = Math.max(100, backfillFrom), sym = A.sym; let ch = false;
@@ -108,9 +124,9 @@ function detail(A, c){ const g = cfg.tab[c] || "LONG", ms = modeState(A, g), st 
 function card(c){ const A = S.A[c]; if (!A) return `<div class="card"><div class="top"><div class="sym">${c}<small>USDT</small></div><div class="pill W">veri yok<small>${esc(S.err[c] || "yükleniyor")}</small></div></div></div>`;
   const v = verdict(A), open = cfg.open === c;
   return `<div class="card${open ? " open" : ""}" data-c="${c}"><button class="top" data-top="${c}"><div><div class="sym">${c}<small>USDT·PERP</small></div><div class="px" data-px="${c}">${px(A.price)}</div></div>
-  <div class="pill ${v.cls}">${v.t}<small>${v.sub}</small></div>
+  <div class="pill ${v.cls}">${v.t}<small>${esc(v.sub)}</small></div>
   <div class="chg"><span>15dk<b class="${cls(A.chg.m15)}">${pc(A.chg.m15)}</b></span><span>1s<b class="${cls(A.chg.h1)}">${pc(A.chg.h1)}</b></span><span>4s<b class="${cls(A.chg.h4)}">${pc(A.chg.h4)}</b></span></div>
-  ${v.raw ? `<div class="rawl">${esc(v.raw)} · kanıtlanmadı</div>` : ""}</button><div class="det">${open ? detail(A, c) : ""}</div></div>`; }
+  ${v.cd ? `<div class="sigl">${esc(sigLine(A, v))}</div>` : ""}</button><div class="det">${open ? detail(A, c) : ""}</div></div>`; }
 function paintPrices(){ for (const c of COINS){ const e = document.querySelector(`[data-px="${c}"]`); if (e && S.A[c]) e.textContent = px(S.A[c].price); } }
 function logSection(){ let rows = ""; for (const c of COINS){ const h = hitRate(c); rows += `<tr><td>${c}</td><td>${h.all.n}</td><td>${h.all.n ? (h.all.hit*100).toFixed(0) + "%" : "—"}</td><td>${h.all.n ? h.all.avg.toFixed(2) : "—"}</td><td>${h.act.n}</td><td>${h.open}</td></tr>`; }
   return `<h3>İleri test defteri <span class="tag">bu telefon</span></h3><table><tr><th>coin</th><th>çözülen</th><th>isabet</th><th>ort R</th><th>doğrulanmış mod</th><th>açık</th></tr>${rows}</table><div class="note">Motorun her kurulumu (kanıtlanmış ya da değil) kaydedilir; kapalı mumdan sonraki açılıştan başlayıp TP/SL/zaman aşımıyla otomatik çözülür. Tarayıcı verisi silinirse defter de silinir.</div><button class="chip" id="clr">defteri temizle</button>`; }
@@ -129,7 +145,7 @@ document.addEventListener("click", e => { const t = e.target.closest("[data-top]
   else if (clr){ if (confirm("İleri test defteri silinsin mi?")){ LOG = []; sv(K.log, LOG); render(); } } });
 document.addEventListener("change", e => { if (e.target.id === "raw"){ cfg.raw = e.target.checked; sv(K.cfg, cfg); render(); } else if (e.target.id === "lev"){ cfg.lev = +e.target.value; sv(K.cfg, cfg); render(); } });
 { const m = /open=([A-Z]+)(?:&tab=([A-Z]+))?(&raw=1)?/.exec(location.hash || ""); if (m && COINS.includes(m[1])){ cfg.open = m[1]; if (m[2] && GR.includes(m[2])) cfg.tab[m[1]] = m[2]; if (m[3]) cfg.raw = true; } }
-$("#raw").checked = !!cfg.raw; $("#ver").textContent = "MERMER 6 v1.1.1 · motor: MERMER PRO çekirdeği";
+$("#raw").checked = !!cfg.raw; $("#ver").textContent = "MERMER 6 v1.1.2 · motor: MERMER PRO çekirdeği";
 loadAll(); setInterval(livePrices, 10000); setInterval(() => { const now = Date.now(); if (now - S.lastLoad > 60000 && Math.floor(now/M15) !== Math.floor(S.lastLoad/M15)) loadAll(); else if (now - S.lastLoad > 300000) loadAll(); }, 5000); ws();
-window.M6 = { S, analyse, modeState, verdict, resolveLog, logSetups, hitRate, LOGGET: () => LOG };
+window.M6 = { S, analyse, modeState, verdict, bestCand, sigLine, resolveLog, logSetups, hitRate, LOGGET: () => LOG, cfg: () => cfg };
 })();

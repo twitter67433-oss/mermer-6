@@ -13,3 +13,6 @@ Yalnızca **BLESS · EVAA · AKE · BTW · RIVER · FIGHT** (Binance USDⓈ-M pe
 
 ### v1.1.1 — Türkçe haber
 Başlıklar otomatik Türkçeye çevrilir (Google gtx, yedek MyMemory; anahtarsız, önbellekli, **EN** ile orijinal). Etiket/etki orijinal metinden. CSP connect-src: `translate.googleapis.com`, `api.mymemory.translated.net` eklendi.
+
+### v1.1.2 — ham sinyal varsayılan
+Kartlarda varsayılan olarak ham LONG/SHORT (son kapanan 15dk mum) görünür, küçük **kanıtlanmadı** etiketi ve giriş/stop/TP + test isabet/ort R satırı ile. Anahtar kapatılınca eski yalnız-doğrulanan moda döner. Emir yok.
